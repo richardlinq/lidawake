@@ -72,6 +72,7 @@ lidawake calibrate       # 测量这台机器，推导它的硬底线
 lidawake blank off       # 不要在合盖时压暗背光
 lidawake lock  off       # 不要在合盖时锁定屏幕
 lidawake run -- CMD      # 只在 CMD 执行期间保持，跑完自动恢复并通知你
+lidawake keepalive off   # 保持期间不要 ping 路由器
 ```
 
 `raycast/` 里有四个 Raycast 命令，在 Raycast Settings → Script Commands 添加该目录即可。
@@ -97,6 +98,14 @@ lidawake run -- CMD      # 只在 CMD 执行期间保持，跑完自动恢复并
 
 **屏幕休眠、屏幕保护程序、锁定屏幕都不会暂停运算。** 只有系统休眠会。
 合盖时顺手锁屏，代价只是多按一下 Touch ID。
+
+**让机器不睡，不等于让网络不断。** 用 iPhone 个人热点的时候，合盖几分钟后链路会掉 ——
+iOS 一旦收不到客户端的流量就会把热点收掉，而合上盖子制造的正是这种安静。
+四天日志实测：五次断网，五次全部发生在盖子合着的时候，盖子开着零次，
+其中四次在开盖后一分钟内恢复。所以 lidawake 在保持期间每 30 秒往路由器打一个 ICMP 包，
+并且把每一次 up↔down 变化写进 `lidawake.log`，跟合盖事件排在一起。
+它救不了本来就在坏的链路 —— 同一周在另一个网上实测，keepalive 全程在跑，照样 40 分钟闪了 11 次。
+完全没有 gateway 可 ping 的时候它也帮不上忙 —— 合上盖子把机器带去另一个网络，就是这种情况。
 
 **`pmset -g log` 里的 `kDisp` 不能用来判断盖子有没有合上。**
 请改读 `ioreg` 的 `AppleClamshellState`。

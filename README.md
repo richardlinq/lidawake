@@ -81,6 +81,7 @@ lidawake calibrate       # measure this machine, derive its hard floor
 lidawake blank off       # stop dimming the backlight on lid close
 lidawake lock  off       # stop locking the screen on lid close
 lidawake run -- CMD      # hold only while CMD runs, then restore and notify
+lidawake keepalive off   # stop pinging the router while holding
 ```
 
 Optional Raycast commands live in `raycast/` — add that directory under
@@ -111,6 +112,19 @@ the backlight is on, these fields will confidently tell you nothing. Use
 **Display sleep, screen saver and screen lock do not pause computation.** Only
 system sleep does. Locking the screen on lid close costs you nothing but a
 Touch ID tap.
+
+**Keeping the machine awake does not keep the network up.** On an iPhone
+Personal Hotspot the link goes down a few minutes after the lid closes, because
+iOS tears a hotspot down once it stops seeing client traffic — and a closed lid
+produces exactly that silence. Measured across four days: five network outages,
+all five began with the lid shut, none with it open, and four of the five ended
+within a minute of opening it. So lidawake sends one ICMP packet to the router
+every 30 seconds while it is holding, and logs every up↔down transition next to
+the lid events in `lidawake.log`. It will not rescue a link that is failing for
+its own reasons — on a different network the same week it flapped 11 times in
+40 minutes regardless, and it cannot help at all when there is no gateway to
+ping — which is what you get if you shut the lid and carry the machine to a
+different network.
 
 **`kDisp` in `pmset -g log` does not tell you whether the lid is shut.** Read
 `AppleClamshellState` from `ioreg` instead.

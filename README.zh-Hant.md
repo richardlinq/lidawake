@@ -72,6 +72,7 @@ lidawake calibrate       # 量測這台機器，推導它的硬底線
 lidawake blank off       # 不要在蓋上時壓暗背光
 lidawake lock  off       # 不要在蓋上時鎖定螢幕
 lidawake run -- CMD      # 只在 CMD 執行期間撐住，跑完自動還原並通知你
+lidawake keepalive off   # 保持期間不要 ping 路由器
 ```
 
 `raycast/` 裡有四個 Raycast 指令，在 Raycast Settings → Script Commands 加入該目錄即可。
@@ -97,6 +98,14 @@ lidawake run -- CMD      # 只在 CMD 執行期間撐住，跑完自動還原並
 
 **螢幕休眠、螢幕保護程式、鎖定螢幕都不會暫停運算。** 只有系統休眠會。
 蓋上時順手鎖定螢幕，代價只是多按一下 Touch ID。
+
+**讓機器不睡，不等於讓網路不斷。** 用 iPhone 個人熱點的時候，闔蓋幾分鐘後連線會掉 ——
+iOS 一旦收不到用戶端的流量就會把熱點收掉，而闔上蓋子製造的正是這種安靜。
+四天日誌實測：五次斷網，五次全部發生在蓋子闔著的時候，蓋子開著零次，
+其中四次在開蓋後一分鐘內恢復。所以 lidawake 在保持期間每 30 秒往路由器打一個 ICMP 封包，
+並且把每一次 up↔down 變化寫進 `lidawake.log`，跟闔蓋事件排在一起。
+它救不了本來就在壞的連線 —— 同一週在另一個網路上實測，keepalive 全程在跑，照樣 40 分鐘閃了 11 次。
+完全沒有 gateway 可 ping 的時候它也幫不上忙 —— 闔上蓋子把機器帶去另一個網路，就是這種情況。
 
 **`pmset -g log` 裡的 `kDisp` 不能用來判斷蓋子有沒有闔上。**
 請改讀 `ioreg` 的 `AppleClamshellState`。

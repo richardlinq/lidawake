@@ -1,5 +1,86 @@
 # Changelog
 
+## v0.2.0 — 2026-09-10
+
+### Uplink keepalive
+
+Keep Running kept the CPU going and quietly let the network die.
+
+The machine stayed awake exactly as advertised. But on an iPhone Personal
+Hotspot the link went down anyway, because iOS tears a hotspot down once it
+stops seeing client traffic — and a closed lid produces exactly that silence.
+Anything that needed the network stalled, and from the outside that is
+indistinguishable from the machine having gone to sleep. Which is how it got
+misdiagnosed for months: the obvious suspect is always the lid.
+
+Four days of logs on the development machine, every network outage in them:
+
+| Lid shut | Network down | Lid opened | Outage |
+|---|---|---|---|
+| 09-05 18:11 | 18:15 → 21:20 | 21:19 | 184 min |
+| 09-06 12:27 | 18:13 → 20:34 | 20:33 | 141 min |
+| 09-07 12:10 | 12:19 → 14:16, 15:32 → 17:13 | 17:13 | 218 min |
+| 09-07 17:40 | 18:42 → 19:52 | — | 70 min |
+| 09-08 10:20 | 10:26 → 10:41 | 10:41 | 15 min |
+
+Five outages out of five began with the lid shut. None began with it open.
+Four of the five ended within a minute of it opening — 12s, 5s, 0s, 19s.
+
+The fix is one ICMP packet to the router every 30 seconds for as long as the
+hold is active, which is enough to keep looking like a live client. On by
+default; `lidawake keepalive off` turns it off, `lidawake keepalive 60` changes
+the interval.
+
+Every up↔down transition is now logged next to the lid events in
+`~/.local/state/lidawake/lidawake.log`, which turns "was the network up while
+it was shut?" into a lookup instead of an excavation. Two consecutive failed
+pings before it counts as down — a single lost packet is ordinary on Wi-Fi, and
+logging that as an outage would bury the signal.
+
+### What was measured
+
+Two days of ordinary use after the change — five lid-shut episodes, 14 hours
+37 minutes of lid-shut time, 145 minutes of it offline:
+
+| Lid shut | Duration | Network |
+|---|---|---|
+| 09-08 15:53 | 35 min | clean — one 36-second gap, a single lost ping |
+| 09-09 09:58 | 85 min | down 83 min, back 2 seconds after the lid opened |
+| 09-09 21:31 | 11h 28m | down 62 min, then recovered **with the lid still shut** and held for the next 10 hours |
+| 09-10 10:14 | 9 min | clean |
+| 09-10 10:25 | 36 min | clean |
+
+The third row is the one that matters. In the five outages before the change,
+the link came back when the lid opened and not before — four of the five within
+a minute of opening it, never once on its own. Here it recovered while the lid
+was still shut and then stayed up for ten hours. That is a change in behaviour,
+not a better roll of the same dice.
+
+During the 35-minute run an unrelated application on the same machine, which
+logs a line every minute whenever it cannot reach the network, logged nothing at
+all. In the outages above it logs for hours.
+
+### What it does not fix
+
+The one failure in that table logged `no default route` — no gateway at all,
+rather than a gateway that stopped answering. You cannot ping your way out of
+that, and the keepalive does not try.
+
+That case is roaming, not the lid. The same `no default route` fired twice on
+the same machine with the lid *open*, while its gateway moved from a phone
+hotspot to one home network and then another. If you shut the lid and carry the
+machine somewhere else, expect it to be offline until you open it again.
+
+Also unchanged: a link that is simply unreliable. On one network the same week
+it flapped 11 times in 40 minutes with the keepalive running throughout.
+Keepalive stops an idle link from being reclaimed; it cannot make a bad link
+good.
+
+### Still not adopted
+
+`kPMSetClamshellSleepState`, described under v0.1.0 below, is still not in. The
+sudoers rule, the backlight dimming and the screen locking all remain.
+
 ## v0.1.0 — 2026-08-26
 
 First tagged release. Everything below was verified by running it, not by
