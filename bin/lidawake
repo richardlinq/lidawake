@@ -11,10 +11,11 @@
 #   on battery, level <  threshold -> release, normal sleep returns
 # A background daemon maintains this. You never have to remember anything.
 #
-# Trade-off: with SleepDisabled=1 macOS also stops turning the display off
-# by itself (measured: both `pmset displaysleepnow` and the `displaysleep`
-# idle timer are inert in this state). So on lid close we dim the backlight
-# ourselves via `dispbright`, and optionally lock the screen.
+# Trade-off: with SleepDisabled=1 macOS does not reliably turn the display off
+# by itself. On macOS 26 `pmset displaysleepnow` did nothing and the backlight
+# was still on four minutes after the lid closed; on macOS 27.3 the
+# `displaysleep` idle timer did fire, about five minutes in. So on lid close we
+# dim the backlight ourselves via `dispbright`, and optionally lock the screen.
 
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 set -u   # deliberately NOT pipefail: `cmd | grep -q` closes the pipe early,
@@ -123,6 +124,27 @@ dim_restore(){
   log "${1:-restore} -> brightness back to $b"
 }
 
+# With lock-on-shut off, macOS still locks by itself: the displaysleep idle
+# timer fires with the lid shut, and "require password" then locks at once
+# (measured 2026-12-29, about 5 min). A locked screen makes macOS refuse to
+# join a Personal Hotspot. So hold a display assertion, but only while the lid
+# is shut, we are holding, and locking is off. `-w $$` ends it with the daemon.
+# No system lock setting is changed; lid open keeps the normal idle lock.
+AWAKEPID=""
+awake_sync(){ # awake_sync [stop]
+  local want=0
+  [ "${1:-}" != stop ] && [ "$(lock_on)" = 0 ] && [ "$(lid)" = SHUT ] && is_on && want=1
+  if [ "$want" = 1 ]; then
+    [ -n "$AWAKEPID" ] && kill -0 "$AWAKEPID" 2>/dev/null && return 0
+    /usr/bin/caffeinate -d -w $$ & AWAKEPID=$!
+    log "lid shut, lock off -> keeping the display timer from locking (pid $AWAKEPID)"
+  elif [ -n "$AWAKEPID" ]; then
+    kill "$AWAKEPID" 2>/dev/null; wait "$AWAKEPID" 2>/dev/null; AWAKEPID=""
+    log "display timer back to normal"
+  fi
+  return 0
+}
+
 sudo_ok(){ sudo -n /usr/bin/pmset -g >/dev/null 2>&1; }
 _hw(){ sudo -n /usr/bin/pmset -a disablesleep "$1" >/dev/null 2>&1; }
 need_sudo(){ sudo_ok || { echo "error: passwordless pmset rule missing. Run ./install.sh (see README)." >&2; exit 1; }; }
@@ -199,12 +221,13 @@ _daemon(){
         [ -f "$SAVEB" ] && dim_restore "lid opened or hold released"
       fi
     fi
+    awake_sync
     # While dimmed, poll the lid every second so the restore feels instant.
     # Otherwise idle at POLL seconds so we are not burning power ourselves.
     if [ -f "$SAVEB" ]; then
       local i=0
       while [ "$i" -lt "$POLL" ]; do
-        if [ "$(lid)" = OPEN ]; then dim_restore "lid opened"; break; fi
+        if [ "$(lid)" = OPEN ]; then dim_restore "lid opened"; awake_sync stop; break; fi
         i=$((i+1)); sleep 1
       done
     else

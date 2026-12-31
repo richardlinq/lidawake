@@ -85,7 +85,7 @@ lidawake keepalive off   # 保持期間不要 ping 路由器
 這**不是** assertion 的問題 —— 蓋上 51 秒後，`UserIsActive=0`、
 `PreventUserIdleDisplaySleep=0`、沒有任何行程持有相關 assertion、`displaysleep` 設成 1 分鐘，
 而四分鐘後背光依然亮著。`pmset displaysleepnow`（回傳 0，但什麼都沒發生）
-和 `displaysleep` 閒置計時器在這個狀態下**都是失效的**。
+和 `displaysleep` 閒置計時器在這個狀態下**都是失效的**。（這是 macOS 26 的結果；在 macOS 27.3 上，閒置計時器約五分鐘後會觸發。）
 你叫系統別睡，它就連「把螢幕關掉」那套機制也一起停用了。
 
 所以 lidawake 改成透過 Apple 的 `DisplayServices` 直接驅動面板
@@ -182,6 +182,10 @@ lidtest report
 Keep Running 會打斷「蓋上 → 休眠 → 鎖定」這條原本連動的鏈。
 所以蓋上時自動鎖定螢幕是**預設開啟**的。如果你用 `lidawake lock off` 關掉它，
 闔上筆電就不再鎖定，任何人打開蓋子都會直接進到你的桌面。
+
+只要蓋子闔著、lidawake 還在保持運作，`lock off` 就一直有效。否則 macOS 約五分鐘後會自己鎖定螢幕，
+而螢幕鎖定時 macOS 拒絕自動連接 iPhone 個人熱點，網路一斷就要等到你開蓋才會恢復。
+lidawake 只在這種狀態下阻止螢幕計時器觸發，不會更動系統的鎖定設定。
 
 ## 散熱
 

@@ -85,7 +85,7 @@ lidawake keepalive off   # 保持期间不要 ping 路由器
 这**不是** assertion 的问题 —— 合上 51 秒后，`UserIsActive=0`、
 `PreventUserIdleDisplaySleep=0`、没有任何进程持有相关 assertion、`displaysleep` 设成 1 分钟，
 而四分钟后背光依然亮着。`pmset displaysleepnow`（返回 0，但什么都没发生）
-和 `displaysleep` 空闲计时器在这个状态下**都是失效的**。
+和 `displaysleep` 空闲计时器在这个状态下**都是失效的**。（这是 macOS 26 的结果；在 macOS 27.3 上，空闲计时器约五分钟后会触发。）
 你让系统别睡，它就连「把屏幕关掉」那套机制也一起停用了。
 
 所以 lidawake 改成通过 Apple 的 `DisplayServices` 直接驱动面板
@@ -182,6 +182,10 @@ lidtest report
 Keep Running 会打断「合上 → 休眠 → 锁定」这条原本联动的链。
 所以合盖时自动锁屏是**默认开启**的。如果你用 `lidawake lock off` 关掉它，
 合上笔记本就不再锁定，任何人打开盖子都会直接进到你的桌面。
+
+只要盖子合着、lidawake 还在保持运行，`lock off` 就一直有效。否则 macOS 约五分钟后会自己锁屏，
+而锁屏时 macOS 拒绝自动连接 iPhone 个人热点，网络一断就要等到你开盖才会恢复。
+lidawake 只在这种状态下阻止屏幕计时器触发，不会改动系统的锁屏设置。
 
 ## 散热
 

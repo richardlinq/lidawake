@@ -1,5 +1,50 @@
 # Changelog
 
+## Unreleased
+
+### `lidawake lock off` now means it
+
+`lock off` stopped lidawake from locking the screen. It did not stop macOS.
+With the lid shut, the `displaysleep` idle timer still fired after about five
+minutes, and with "require password immediately after display is turned off" set,
+the screen locked anyway (measured on macOS 27.3: lid shut 15:57:45, locked
+16:02:54; lid shut 16:08:00, locked 16:13:08).
+
+That matters for the network, not just for the unlock prompt. While the screen
+is locked, macOS refuses to auto-join a Personal Hotspot; its Wi-Fi log says
+`Screen is locked or Device sleeping` (error 45). So one dropped link could
+leave the machine offline until somebody opened the lid.
+
+With locking off, the daemon now holds a display assertion (`caffeinate -d`)
+while the lid is shut and the hold is active. It is released when the lid opens,
+when the hold is released (including at the battery threshold), or when the
+daemon exits. No system lock or password setting is changed, and the default,
+`lock on`, behaves exactly as before.
+
+**The cost:** with `lock off`, the Mac stays unlocked for as long as the lid is
+shut. Anyone who opens it lands on your desktop. Before this change, macOS
+usually closed that gap by itself after a few minutes.
+
+### What was measured
+
+- Lid shut for more than ten hours without locking.
+- Three times in one day the hotspot link dropped with the lid shut and the
+  screen unlocked, and came back to the hotspot in 25 to 41 seconds without the
+  lid being opened.
+
+### What it does not fix
+
+- Wi-Fi that stays associated but has no internet. In a 49-minute outage of
+  that kind, macOS saw the hotspot and, in the minutes of log checked, never
+  tried to join it.
+- Every other outage. One lasted 46 minutes with the lid shut and the screen
+  unlocked before the hotspot came back. The cause was not found.
+
+### Corrected
+
+v0.1.0 below says the `displaysleep` idle timer is inert while
+`SleepDisabled=1`. On macOS 27.3 it is not: it fires after about five minutes.
+
 ## v0.2.0 — 2026-09-10
 
 ### Uplink keepalive

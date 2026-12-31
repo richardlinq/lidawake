@@ -97,8 +97,9 @@ closes and the panel stays lit. This is *not* an assertion problem — 51 second
 after the lid shut, `UserIsActive=0`, `PreventUserIdleDisplaySleep=0`, no
 process holding anything, `displaysleep` set to 1 minute, and the backlight was
 still on four minutes later. Both `pmset displaysleepnow` (returns 0, does
-nothing) and the `displaysleep` idle timer are inert in this state. Turning off
-sleep turns off the machinery that would have turned off the display.
+nothing) and the `displaysleep` idle timer were inert in this state. Turning off
+sleep turned off the machinery that would have turned off the display. (That was
+macOS 26. On macOS 27.3 the idle timer does fire, after about five minutes.)
 
 So lidawake drives the panel directly through Apple's `DisplayServices`
 (`bin/dispbright`, ~40 lines of C), which still works.
@@ -213,6 +214,12 @@ Keep Running breaks the chain that normally locks your Mac: lid close → sleep 
 lock. That is why locking on lid close is **on by default**. If you turn it off
 with `lidawake lock off`, closing your laptop no longer locks it, and anyone who
 opens it lands on your desktop.
+
+`lock off` lasts for as long as the lid is shut and lidawake is holding. macOS
+would otherwise lock the screen itself after about five minutes, and a locked
+Mac refuses to auto-join a Personal Hotspot, so a dropped link stays down until
+you open the lid. lidawake keeps the display timer from firing in that state
+only; your system lock settings are not touched.
 
 ## Heat
 
